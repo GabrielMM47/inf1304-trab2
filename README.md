@@ -50,6 +50,10 @@ Variáveis opcionais:
 
 - `STACK`: nome da stack (padrão `sebo`). Os nomes das tabelas e funções derivam dele.
 - `PRAZO_RESERVA_MINUTOS`: prazo da reserva em minutos (padrão `2`). Ver [Como mudar o prazo](#como-mudar-o-prazo).
+- `SITE`: `1` (padrão) cria o bucket S3 público com o site; `0` não cria o bucket e copia o site para `build/site/`, com o `config.js` apontando para a API. Nesse caso, abra `build/site/comprador.html` (ou `funcionario.html`) direto no navegador; o CORS da API aceita a página local. Para desligar o site de uma stack que já o tem, esvazie o bucket antes (`aws s3 rm s3://<SiteBucket> --recursive`), senão a atualização falha ao apagá-lo.
+- `VARREDURA`: `1` (padrão) cria a regra de expiração ligada; `0` cria a regra desligada (reservas não expiram até rodar `scripts/retomar.sh`).
+
+Exemplo, só com o núcleo (sem site público e sem varredura): `SITE=0 VARREDURA=0 ./deploy.sh`.
 
 Depois de implantar, carregue alguns livros de exemplo:
 
