@@ -110,7 +110,9 @@ def test_sem_site_e_sem_varredura(projeto):
     assert (site_local / "comprador.html").exists()
     assert (site_local / "funcionario.html").exists()
     assert (site_local / "config.js").read_text() == f'window.SEBO_API = "{API_URL}";\n'
-    assert "build/site/comprador.html" in proc.stdout
+    # file:// manda "Origin: null", que o CORS do API Gateway não aceita: servir via localhost.
+    assert "python3 -m http.server 8000 -d build/site" in proc.stdout
+    assert "http://localhost:8000/comprador.html" in proc.stdout
 
 
 def test_mostra_o_modo_antes_de_implantar(projeto):
