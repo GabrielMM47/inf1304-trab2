@@ -215,3 +215,33 @@ def test_regra_de_expiracao_desligavel(template):
     assert regra["Properties"]["State"] == {
         "Fn::If": ["ComVarredura", "ENABLED", "DISABLED"]
     }
+
+
+# --- Limite de concorrência do Learner Lab ---
+# O Readme do Learner Lab permite no máximo 10 ambientes de execução de Lambda
+# simultâneos na conta; passar disso pode desativar a conta. A concorrência
+# reservada de cada função limita o total, com folga para as Lambdas do lab.
+
+LIMITE_LEARNER_LAB = 10
+
+CONCORRENCIA_RESERVADA = {
+    "registrar_interesse": 4,
+    "listar_livros": 1,
+    "gerenciar_estoque": 1,
+    "registrar_venda": 1,
+    "alocar_reservas": 1,
+    "expirar_reservas": 1,
+}
+
+
+def test_concorrencia_reservada_por_funcao(template):
+    funcoes = _recursos(template, "AWS::Lambda::Function")
+    obtido = {
+        f["Properties"]["Handler"].split(".")[1]: f["Properties"].get("ReservedConcurrentExecutions")
+        for f in funcoes.values()
+    }
+    assert obtido == CONCORRENCIA_RESERVADA
+
+
+def test_soma_da_concorrencia_abaixo_do_limite_do_lab():
+    assert sum(CONCORRENCIA_RESERVADA.values()) < LIMITE_LEARNER_LAB
