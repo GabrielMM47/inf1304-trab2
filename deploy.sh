@@ -81,7 +81,10 @@ if [ "$SITE" = 0 ]; then
   mkdir -p build/site
   cp -R web/. build/site/
   cp build/config.js build/site/config.js
-  SITE_URL="(sem site público) abra build/site/comprador.html no navegador"
+  # Abrir o HTML direto do disco (file://) não funciona: o navegador manda "Origin: null",
+  # que o CORS do API Gateway não aceita. Por isso o site é servido por localhost.
+  SITE_URL="(sem site público) rode: python3 -m http.server 8000 -d build/site
+            e abra http://localhost:8000/comprador.html"
 elif [ -d web ]; then
   SITE_URL=$(saida SiteUrl)
   SITE_BUCKET=$(saida SiteBucket)
