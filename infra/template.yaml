@@ -28,6 +28,11 @@ Conditions:
   ComSite: !Equals [!Ref CriarSite, "true"]
   ComVarredura: !Equals [!Ref VarreduraAtiva, "true"]
 
+# Concorrência reservada (ReservedConcurrentExecutions) em cada Lambda: o Learner Lab
+# permite no máximo 10 ambientes de execução de Lambda simultâneos na conta, e passar
+# disso pode desativá-la. A soma (9) fica abaixo do limite; pedidos excedentes são
+# recusados (throttling) em vez de abrir novos ambientes.
+
 Resources:
   TabelaLivros:
     Type: AWS::DynamoDB::Table
@@ -96,6 +101,7 @@ Resources:
       Runtime: python3.12
       Handler: lambdas.listar_livros.handler.lambda_handler
       Timeout: 30
+      ReservedConcurrentExecutions: 1
       Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
       Code:
         S3Bucket: !Ref PacoteS3Bucket
@@ -115,6 +121,7 @@ Resources:
       Runtime: python3.12
       Handler: lambdas.gerenciar_estoque.handler.lambda_handler
       Timeout: 30
+      ReservedConcurrentExecutions: 1
       Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
       Code:
         S3Bucket: !Ref PacoteS3Bucket
@@ -134,6 +141,7 @@ Resources:
       Runtime: python3.12
       Handler: lambdas.registrar_interesse.handler.lambda_handler
       Timeout: 30
+      ReservedConcurrentExecutions: 4
       Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
       Code:
         S3Bucket: !Ref PacoteS3Bucket
@@ -153,6 +161,7 @@ Resources:
       Runtime: python3.12
       Handler: lambdas.alocar_reservas.handler.lambda_handler
       Timeout: 30
+      ReservedConcurrentExecutions: 1
       Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
       Code:
         S3Bucket: !Ref PacoteS3Bucket
@@ -172,6 +181,7 @@ Resources:
       Runtime: python3.12
       Handler: lambdas.expirar_reservas.handler.lambda_handler
       Timeout: 30
+      ReservedConcurrentExecutions: 1
       Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
       Code:
         S3Bucket: !Ref PacoteS3Bucket
@@ -191,6 +201,7 @@ Resources:
       Runtime: python3.12
       Handler: lambdas.registrar_venda.handler.lambda_handler
       Timeout: 30
+      ReservedConcurrentExecutions: 1
       Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
       Code:
         S3Bucket: !Ref PacoteS3Bucket
