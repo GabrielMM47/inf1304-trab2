@@ -13,6 +13,20 @@ Parameters:
   PacoteS3Key:
     Type: String
     Description: Chave do zip das Lambdas no bucket de artefatos (pacote-<hash>.zip)
+  CriarSite:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Cria o bucket público com o site estático (false = abrir web/ localmente)
+  VarreduraAtiva:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Liga a regra EventBridge que expira reservas a cada minuto (false = criada desligada)
+
+Conditions:
+  ComSite: !Equals [!Ref CriarSite, "true"]
+  ComVarredura: !Equals [!Ref VarreduraAtiva, "true"]
 
 Resources:
   TabelaLivros:
@@ -329,7 +343,7 @@ Resources:
     Properties:
       Description: Varre reservas vencidas a cada minuto
       ScheduleExpression: rate(1 minute)
-      State: ENABLED
+      State: !If [ComVarredura, ENABLED, DISABLED]
       Targets:
         - Id: expirar-reservas
           Arn: !GetAtt ExpirarReservas.Arn
@@ -344,6 +358,7 @@ Resources:
 
   SiteBucket:
     Type: AWS::S3::Bucket
+    Condition: ComSite
     Properties:
       WebsiteConfiguration:
         IndexDocument: comprador.html
@@ -355,6 +370,7 @@ Resources:
 
   SiteBucketPolicy:
     Type: AWS::S3::BucketPolicy
+    Condition: ComSite
     Properties:
       Bucket: !Ref SiteBucket
       PolicyDocument:
@@ -371,9 +387,11 @@ Outputs:
     Description: URL base da API HTTP
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
   SiteUrl:
+    Condition: ComSite
     Description: URL do site estático
     Value: !GetAtt SiteBucket.WebsiteURL
   SiteBucket:
+    Condition: ComSite
     Description: Bucket do site estático
     Value: !Ref SiteBucket
   TopicoArn:
