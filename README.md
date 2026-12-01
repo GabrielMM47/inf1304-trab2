@@ -140,7 +140,7 @@ python3 scripts/teste_concorrencia.py "$API" <livroId> 4
 
 Argumentos: `<api_url> <livroId> <n> [copias]`. Com `n` pedidos simultâneos (e-mails `cliente1@teste.com` a `clienteN@teste.com`) e `copias` exemplares (padrão 1), o resultado esperado é exatamente `copias` pedidos `RESERVADO`, e os demais `PENDENTE`. O script imprime a contagem por status e sai com código 1 se o número de `RESERVADO` for diferente. Use um livro novo a cada execução: e-mails que já têm interesse pendente ou reservado no mesmo livro são recusados (409) e contados como `erro`.
 
-Use `n` ≤ 4, que é a concorrência reservada de `registrar_interesse`: com 4 pedidos simultâneos e 1 exemplar, as 4 execuções disputam o mesmo exemplar ao mesmo tempo. Com `n` maior, os pedidos excedentes são recusados por throttling e aparecem como `erro`. A contagem de `RESERVADO` continua correta, e a conta não passa do limite do Learner Lab.
+O script aceita no máximo `n` = 4, que é a concorrência reservada de `registrar_interesse`. Com 4 pedidos simultâneos e 1 exemplar, as 4 execuções disputam o mesmo exemplar ao mesmo tempo. Um `n` maior é recusado antes de qualquer envio, por causa do [limite do Learner Lab](#pré-requisitos). Mesmo que alguém altere o script, o template recusa por throttling os pedidos além da concorrência reservada.
 
 ### Teste de ponta a ponta na AWS
 
