@@ -6,6 +6,10 @@ Cada pedido usa um e-mail diferente (cliente{i}@teste.com). Com `copias`
 exemplares disponíveis, o esperado é exatamente `copias` pedidos RESERVADO;
 os demais ficam PENDENTE. O script sai com código 1 se a contagem de RESERVADO
 for diferente de `copias`.
+
+`n` é limitado a MAX_SIMULTANEOS (a concorrência reservada de
+`registrar_interesse` no template): o Learner Lab permite no máximo 10 ambientes
+de Lambda simultâneos e pode desativar a conta se o limite for excedido.
 """
 
 import argparse
@@ -16,6 +20,8 @@ import threading
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+
+MAX_SIMULTANEOS = 4
 
 
 def enviar(api_url, livro_id, email, barreira):
@@ -45,6 +51,11 @@ def main():
     args = parser.parse_args()
     if args.n < 1 or args.copias < 0:
         parser.error("n deve ser >= 1 e copias >= 0")
+    if args.n > MAX_SIMULTANEOS:
+        parser.error(
+            f"use no máximo {MAX_SIMULTANEOS} pedidos simultâneos: o Learner Lab permite "
+            "no máximo 10 Lambdas ao mesmo tempo e pode desativar a conta"
+        )
 
     api_url = args.api_url.rstrip("/")
     barreira = threading.Barrier(args.n)
