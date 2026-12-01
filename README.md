@@ -28,6 +28,8 @@ A descrição completa (requisitos, modelo de dados, regras de concorrência e A
 
 O Learner Lab não permite criar papéis IAM, então todas as Lambdas usam o papel existente `LabRole`.
 
+**Limite de concorrência do Learner Lab.** O Readme do lab permite no máximo **10 ambientes de execução de Lambda rodando ao mesmo tempo** na conta, e avisa que exceder um limite pode desativar a conta e apagar todos os recursos. Por isso o template reserva concorrência para cada função: `registrar_interesse` = 4 e as outras cinco = 1 (soma 9). Pedidos que chegam além desse limite são recusados pela AWS (throttling): a API responde com erro e basta tentar de novo. Não aumente esses valores nem desative essa proteção.
+
 ## Instalação
 
 ```bash
@@ -133,10 +135,12 @@ O script `scripts/teste_concorrencia.py` dispara vários pedidos de interesse ao
 API=$(aws cloudformation describe-stacks --stack-name "${STACK:-sebo}" \
   --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
 curl -s "$API/livros"   # anote o livroId de um livro com quantidade = 1
-python3 scripts/teste_concorrencia.py "$API" <livroId> 20
+python3 scripts/teste_concorrencia.py "$API" <livroId> 4
 ```
 
 Argumentos: `<api_url> <livroId> <n> [copias]`. Com `n` pedidos simultâneos (e-mails `cliente1@teste.com` a `clienteN@teste.com`) e `copias` exemplares (padrão 1), o resultado esperado é exatamente `copias` pedidos `RESERVADO`, e os demais `PENDENTE`. O script imprime a contagem por status e sai com código 1 se o número de `RESERVADO` for diferente. Use um livro novo a cada execução: e-mails que já têm interesse pendente ou reservado no mesmo livro são recusados (409) e contados como `erro`.
+
+Use `n` ≤ 4, que é a concorrência reservada de `registrar_interesse`: com 4 pedidos simultâneos e 1 exemplar, as 4 execuções disputam o mesmo exemplar ao mesmo tempo. Com `n` maior, os pedidos excedentes são recusados por throttling e aparecem como `erro`. A contagem de `RESERVADO` continua correta, e a conta não passa do limite do Learner Lab.
 
 ### Teste de ponta a ponta na AWS
 
@@ -200,4 +204,5 @@ docs/design.md              documento de design
 - **E-mail perdido se a publicação falhar.** A reserva é gravada antes do envio do e-mail. Se a publicação no SNS falhar depois disso, o cliente não recebe o aviso, mas a reserva continua válida.
 - **Sem inscrição confirmada, sem e-mail.** Um cliente sem inscrição confirmada no tópico, ou sem a filter policy com o próprio e-mail, não recebe nenhuma notificação. A reserva e a fila funcionam do mesmo jeito.
 - **Expiração com atraso.** A varredura de expiração roda a cada 1 minuto, então uma reserva pode continuar ativa até cerca de 1 minuto depois do horário limite.
+- **Concorrência limitada.** Por causa do limite do Learner Lab, no máximo 4 pedidos de interesse são processados ao mesmo tempo (e 1 por vez nas demais funções). Pedidos acima disso recebem erro e precisam ser repetidos.
 - **Credenciais temporárias.** No Learner Lab, o acesso local expira com a sessão do lab; é preciso atualizar `~/.aws/credentials` depois.
