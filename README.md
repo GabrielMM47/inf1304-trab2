@@ -28,6 +28,8 @@ A descrição completa (requisitos, modelo de dados, regras de concorrência e A
 
 O Learner Lab não permite criar papéis IAM, então todas as Lambdas usam o papel existente `LabRole`.
 
+**Limite de concorrência do Learner Lab.** O Readme do lab permite no máximo **10 ambientes de execução de Lambda rodando ao mesmo tempo** na conta, e avisa que exceder um limite pode desativar a conta e apagar todos os recursos. Por isso o template reserva concorrência para cada função: `registrar_interesse` = 4 e as outras cinco = 1 (soma 9). Pedidos que chegam além desse limite são recusados pela AWS (throttling): a API responde com erro e basta tentar de novo. Não aumente esses valores nem desative essa proteção.
+
 ## Instalação
 
 ```bash
@@ -50,6 +52,10 @@ Variáveis opcionais:
 
 - `STACK`: nome da stack (padrão `sebo`). Os nomes das tabelas e funções derivam dele.
 - `PRAZO_RESERVA_MINUTOS`: prazo da reserva em minutos (padrão `2`). Ver [Como mudar o prazo](#como-mudar-o-prazo).
+- `SITE`: `1` (padrão) cria o bucket S3 público com o site; `0` não cria o bucket e copia o site para `build/site/`, com o `config.js` apontando para a API. Nesse caso, sirva o site localmente com `python3 -m http.server 8000 -d build/site` e abra `http://localhost:8000/comprador.html` (ou `funcionario.html`). Abrir o arquivo direto (`file://`) não funciona, porque o navegador envia `Origin: null`, que o CORS do API Gateway não aceita. Para desligar o site de uma stack que já o tem, esvazie o bucket antes (`aws s3 rm s3://<SiteBucket> --recursive`), senão a atualização falha ao apagá-lo.
+- `VARREDURA`: `1` (padrão) cria a regra de expiração ligada; `0` cria a regra desligada (reservas não expiram até rodar `scripts/retomar.sh`).
+
+Exemplo, só com o núcleo (sem site público e sem varredura): `SITE=0 VARREDURA=0 ./deploy.sh`.
 
 Depois de implantar, carregue alguns livros de exemplo:
 
@@ -129,10 +135,12 @@ O script `scripts/teste_concorrencia.py` dispara vários pedidos de interesse ao
 API=$(aws cloudformation describe-stacks --stack-name "${STACK:-sebo}" \
   --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
 curl -s "$API/livros"   # anote o livroId de um livro com quantidade = 1
-python3 scripts/teste_concorrencia.py "$API" <livroId> 20
+python3 scripts/teste_concorrencia.py "$API" <livroId> 4
 ```
 
 Argumentos: `<api_url> <livroId> <n> [copias]`. Com `n` pedidos simultâneos (e-mails `cliente1@teste.com` a `clienteN@teste.com`) e `copias` exemplares (padrão 1), o resultado esperado é exatamente `copias` pedidos `RESERVADO`, e os demais `PENDENTE`. O script imprime a contagem por status e sai com código 1 se o número de `RESERVADO` for diferente. Use um livro novo a cada execução: e-mails que já têm interesse pendente ou reservado no mesmo livro são recusados (409) e contados como `erro`.
+
+O script aceita no máximo `n` = 4, que é a concorrência reservada de `registrar_interesse`. Com 4 pedidos simultâneos e 1 exemplar, as 4 execuções disputam o mesmo exemplar ao mesmo tempo. Um `n` maior é recusado antes de qualquer envio, por causa do [limite do Learner Lab](#pré-requisitos). Mesmo que alguém altere o script, o template recusa por throttling os pedidos além da concorrência reservada.
 
 ### Teste de ponta a ponta na AWS
 
@@ -196,4 +204,5 @@ docs/design.md              documento de design
 - **E-mail perdido se a publicação falhar.** A reserva é gravada antes do envio do e-mail. Se a publicação no SNS falhar depois disso, o cliente não recebe o aviso, mas a reserva continua válida.
 - **Sem inscrição confirmada, sem e-mail.** Um cliente sem inscrição confirmada no tópico, ou sem a filter policy com o próprio e-mail, não recebe nenhuma notificação. A reserva e a fila funcionam do mesmo jeito.
 - **Expiração com atraso.** A varredura de expiração roda a cada 1 minuto, então uma reserva pode continuar ativa até cerca de 1 minuto depois do horário limite.
+- **Concorrência limitada.** Por causa do limite do Learner Lab, no máximo 4 pedidos de interesse são processados ao mesmo tempo (e 1 por vez nas demais funções). Pedidos acima disso recebem erro e precisam ser repetidos.
 - **Credenciais temporárias.** No Learner Lab, o acesso local expira com a sessão do lab; é preciso atualizar `~/.aws/credentials` depois.
