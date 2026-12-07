@@ -347,12 +347,16 @@ Tudo o que existia nas contas desativadas funcionou na terceira conta, menos a r
 - Reserva com prazo, fila por ordem de chegada, expiração automática e passagem ao próximo da fila.
 - Controle de concorrência sem *locks*, comprovado localmente e na AWS (seção 8).
 - E-mail direcionado por cliente com filter policy do SNS (comprovado pela fila filtrada no teste de ponta a ponta).
+- **E-mail em caixa de entrada real** (07/12): um endereço inscrito no tópico registrou interesse pelo site e recebeu, na caixa de entrada, o e-mail de reserva confirmada e, cerca de 1 minuto depois do prazo, o de reserva expirada:
+
+  ![E-mail "Reserva confirmada"](img/email-reserva-confirmada.png)
+
+  ![E-mail "Reserva expirada"](img/email-reserva-expirada.png)
 - Implantação e remoção completas com um comando cada, na conta do Learner Lab.
 
 ### Não funcionou / pendências
 
-- _[atualizar]_ **E-mail em caixa de entrada real:** a entrega do SNS foi verificada por filas SQS inscritas no tópico; a confirmação com um e-mail real inscrito ficou pendente porque a sessão do Learner Lab caiu antes da inscrição (abaixo).
-- **Instabilidade do Learner Lab:** durante os testes, as credenciais da sessão foram canceladas pela própria AWS Academy (política `voc-cancel-cred`) e o botão **Start Lab** passou a voltar ao estado "account deactivated". A aplicação implantada continuou funcionando normalmente (site e API respondendo), mas não foi possível administrar a conta até a sessão ser restabelecida. _[atualizar com o desfecho]_
+- **Contas do Learner Lab desativadas:** os testes de concorrência com 20 e 30 pedidos simultâneos passaram do limite de 10 Lambdas do laboratório, e duas contas foram desativadas. A causa mais provável, a investigação e a proteção adotada estão na seção 9. Desde então o sistema roda sem problemas numa terceira conta.
 
 ### Limitações conhecidas
 
@@ -360,6 +364,9 @@ Tudo o que existia nas contas desativadas funcionou na terceira conta, menos a r
 - **Interesse duplicado não é transacional:** dois pedidos idênticos do mesmo e-mail enviados exatamente ao mesmo tempo podem ambos entrar na fila (a verificação e a gravação não são atômicas). Não afeta a correção das reservas, só pode gerar uma entrada repetida na fila.
 - **E-mail perdido se o SNS falhar:** a reserva é gravada antes da publicação; se a publicação falhar, a reserva continua válida, mas o cliente não é avisado.
 - **Atraso na expiração:** a varredura roda a cada 1 minuto, então uma reserva pode permanecer ativa até cerca de 1 minuto além do prazo (a venda, porém, já é recusada no horário exato).
+- **Concorrência limitada:** por causa do limite do Learner Lab (seção 9), no máximo 4 interesses são processados ao mesmo tempo; o excedente de um pico é recusado e o cliente precisa tentar de novo.
+- **Site só por HTTP:** o S3 não oferece HTTPS para sites estáticos, e o CloudFront, que resolveria isso, não está entre os serviços do Learner Lab. O navegador mostra um aviso de conexão não segura ao abrir o site. As chamadas à API usam HTTPS.
+- **Prazo do e-mail em UTC:** o horário limite da reserva aparece no e-mail em UTC (3 horas a mais que o horário de Brasília).
 - **Inscrição manual:** cada cliente precisa estar inscrito e ter confirmado a inscrição no tópico, com o filtro do próprio e-mail, conforme simplificação permitida pelo enunciado.
 
 ## 11. Decisões de projeto
