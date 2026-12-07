@@ -273,11 +273,11 @@ Para remover tudo: `./destroy.sh`. Para deixar a aplicação implantada sem nada
 
 ### 8.1 Testes automatizados locais
 
-O desenvolvimento seguiu TDD (teste falhando → código → refatoração), com DynamoDB e SNS simulados pela biblioteca `moto`. **91 testes passando**, cobrindo: reserva transacional (inclusive com estado obsoleto, simulando duas execuções concorrentes), alocação por ordem de chegada, quem chega depois não fura a fila, expiração, venda de reserva vencida ainda não varrida (recusada), venda duplicada (recusada), validação de entradas da API, serialização, handlers do Stream e do agendamento, e o template CloudFormation (validado com `cfn-lint`, uso do `LabRole`, ausência de recursos IAM, rotas da API).
+O desenvolvimento seguiu TDD (teste falhando → código → refatoração), com DynamoDB e SNS simulados pela biblioteca `moto`. **107 testes passando**, cobrindo: reserva transacional (inclusive com estado obsoleto, simulando duas execuções concorrentes), alocação por ordem de chegada, quem chega depois não fura a fila, expiração, venda de reserva vencida ainda não varrida (recusada), venda duplicada (recusada), validação de entradas da API, serialização, handlers do Stream e do agendamento, e o template CloudFormation (validado com `cfn-lint`, uso do `LabRole`, ausência de recursos IAM, rotas da API, site e varredura opcionais, concorrência reservada somando menos de 10), o `deploy.sh` (executado com um `aws` falso, sem acessar a AWS) e a trava do teste de concorrência.
 
 ### 8.2 Teste de ponta a ponta na AWS (`scripts/teste_e2e.py`)
 
-Executado contra a stack implantada na conta da AWS Academy. Para conferir os e-mails sem depender de uma caixa de entrada, o script inscreve no tópico duas filas SQS temporárias: uma sem filtro (recebe tudo) e outra com a filter policy de um cliente.
+Executado contra a stack implantada na conta da AWS Academy, em 18/11 e novamente em 01/12 (na conta usada após a desativação, seção 9), com o mesmo resultado. Para conferir os e-mails sem depender de uma caixa de entrada, o script inscreve no tópico duas filas SQS temporárias: uma sem filtro (recebe tudo) e outra com a filter policy de um cliente.
 
 | Verificação | Resultado |
 |---|---|
@@ -304,12 +304,15 @@ Executado contra a stack implantada na conta da AWS Academy. Para conferir os e-
 
 Requisições disparadas simultaneamente (sincronizadas por uma barreira) contra a API real:
 
-| Cenário | `RESERVADO` | `PENDENTE` | Erros | Estoque final |
-|---|---|---|---|---|
-| 20 clientes, 1 exemplar | **1** | 19 | 0 | quantidade 1, disponível 0 |
-| 30 clientes, 3 exemplares | **3** | 27 | 0 | quantidade 3, disponível 0 |
+| Data | Cenário | `RESERVADO` | `PENDENTE` | Erros | Estoque final |
+|---|---|---|---|---|---|
+| 18/11 | 20 clientes, 1 exemplar | **1** | 19 | 0 | quantidade 1, disponível 0 |
+| 18/11 | 30 clientes, 3 exemplares | **3** | 27 | 0 | quantidade 3, disponível 0 |
+| 01/12 | 4 clientes, 1 exemplar | **1** | 3 | 0 | quantidade 1, disponível 0 |
 
-Nenhum exemplar foi reservado duas vezes e o estoque disponível nunca ficou negativo.
+Nenhum exemplar foi reservado duas vezes e o estoque disponível nunca ficou negativo. No teste de 01/12, a reserva ficou com o pedido mais antigo pela `ordem`, e o CloudWatch registrou 4 execuções simultâneas de `registrar_interesse` (as 4 de fato concorrentes), no máximo 5 na conta inteira, sem *throttling* e sem erros.
+
+Os testes de 18/11, com 20 e 30 pedidos simultâneos, são a causa mais provável da desativação das contas do Learner Lab (seção 9). Por isso o script agora recusa mais de 4 pedidos simultâneos.
 
 ## 9. O que funcionou e o que não funcionou
 
