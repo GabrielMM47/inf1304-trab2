@@ -4,11 +4,12 @@
 
 | | |
 |---|---|
-| **Integrantes** | _[preencher: nomes e matrículas]_ |
+| **Integrantes** | Eduardo Eugênio de Souza (2310822)<br>Gabriel Augusto Gedey (2210508)<br>Gabriel Martins Mendes (2311271) |
 | **Repositório** | https://github.com/GabrielMM47/inf1304-trab2 |
 | **Conta da AWS Academy** | _[informada no EaD]_ — curso *AWS Academy Learner Lab*, região `us-east-1`, stack CloudFormation `sebo` |
-| **Site (comprador)** | http://sebo-sitebucket-mdramgu5hxbp.s3-website-us-east-1.amazonaws.com/comprador.html |
-| **Site (funcionário)** | http://sebo-sitebucket-mdramgu5hxbp.s3-website-us-east-1.amazonaws.com/funcionario.html |
+| **Site (comprador)** | http://sebo-sitebucket-lbglz57ve9go.s3-website-us-east-1.amazonaws.com/comprador.html |
+| **Site (funcionário)** | http://sebo-sitebucket-lbglz57ve9go.s3-website-us-east-1.amazonaws.com/funcionario.html |
+| **API** | https://iy0045ok83.execute-api.us-east-1.amazonaws.com |
 
 ---
 
