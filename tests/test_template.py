@@ -170,3 +170,78 @@ def test_pacote_deterministico(tmp_path):
     assert hashes[0] == hashes[1]
     assert len(hashes[0]) == 12
     assert (tmp_path / "p0.zip").read_bytes() == (tmp_path / "p1.zip").read_bytes()
+
+
+# --- Recursos opcionais (investigação da desativação das contas do Learner Lab) ---
+
+RECURSOS_DO_SITE = {"SiteBucket", "SiteBucketPolicy"}
+
+
+@pytest.mark.parametrize("nome", ["CriarSite", "VarreduraAtiva"])
+def test_parametros_opcionais_padrao_ligado(template, nome):
+    p = template["Parameters"][nome]
+    assert p["Type"] == "String"
+    assert p["AllowedValues"] == ["true", "false"]
+    assert p["Default"] == "true"
+
+
+def test_conditions_dos_recursos_opcionais(template):
+    assert template["Conditions"] == {
+        "ComSite": {"Fn::Equals": [{"Ref": "CriarSite"}, "true"]},
+        "ComVarredura": {"Fn::Equals": [{"Ref": "VarreduraAtiva"}, "true"]},
+    }
+
+
+def test_so_o_site_e_condicional(template):
+    condicionais = {
+        nome: r["Condition"]
+        for nome, r in template["Resources"].items()
+        if "Condition" in r
+    }
+    assert condicionais == {nome: "ComSite" for nome in RECURSOS_DO_SITE}
+
+
+def test_outputs_do_site_sao_condicionais(template):
+    outputs = template["Outputs"]
+    for nome in ("SiteUrl", "SiteBucket"):
+        assert outputs[nome].get("Condition") == "ComSite", nome
+    for nome in ("ApiUrl", "TopicoArn"):
+        assert "Condition" not in outputs[nome], nome
+
+
+def test_regra_de_expiracao_desligavel(template):
+    regra = template["Resources"]["RegraExpiracao"]
+    assert "Condition" not in regra
+    assert regra["Properties"]["State"] == {
+        "Fn::If": ["ComVarredura", "ENABLED", "DISABLED"]
+    }
+
+
+# --- Limite de concorrência do Learner Lab ---
+# O Readme do Learner Lab permite no máximo 10 ambientes de execução de Lambda
+# simultâneos na conta; passar disso pode desativar a conta. A concorrência
+# reservada de cada função limita o total, com folga para as Lambdas do lab.
+
+LIMITE_LEARNER_LAB = 10
+
+CONCORRENCIA_RESERVADA = {
+    "registrar_interesse": 4,
+    "listar_livros": 1,
+    "gerenciar_estoque": 1,
+    "registrar_venda": 1,
+    "alocar_reservas": 1,
+    "expirar_reservas": 1,
+}
+
+
+def test_concorrencia_reservada_por_funcao(template):
+    funcoes = _recursos(template, "AWS::Lambda::Function")
+    obtido = {
+        f["Properties"]["Handler"].split(".")[1]: f["Properties"].get("ReservedConcurrentExecutions")
+        for f in funcoes.values()
+    }
+    assert obtido == CONCORRENCIA_RESERVADA
+
+
+def test_soma_da_concorrencia_abaixo_do_limite_do_lab():
+    assert sum(CONCORRENCIA_RESERVADA.values()) < LIMITE_LEARNER_LAB
