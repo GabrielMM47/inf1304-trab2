@@ -336,7 +336,7 @@ Tudo o que existia nas contas desativadas funcionou na terceira conta, menos a r
 
 **Proteção adotada.** Mudamos o mínimo necessário, sem tocar na lógica das Lambdas:
 
-- **Concorrência reservada** em cada Lambda (`ReservedConcurrentExecutions`): 4 para `registrar_interesse` e 1 para cada uma das outras cinco, somando 9, abaixo do limite de 10. Mesmo com muitos acessos ao mesmo tempo, a conta nunca passa de 9 Lambdas simultâneas: o excesso é recusado (*throttling*) em vez de abrir novas instâncias.
+- **Concorrência reservada** em cada Lambda (`ReservedConcurrentExecutions`): 4 para `registrar_interesse` e 1 para cada uma das outras cinco, somando 9, abaixo do limite de 10. Mesmo com muitos acessos ao mesmo tempo, as Lambdas do sistema nunca passam de 9 execuções simultâneas: o excesso é recusado (*throttling*) em vez de abrir novas instâncias.
 - **Trava no teste de concorrência:** `scripts/teste_concorrencia.py` recusa mais de 4 pedidos simultâneos antes de enviar qualquer um.
 
 ## 10. O que funcionou e o que não funcionou
