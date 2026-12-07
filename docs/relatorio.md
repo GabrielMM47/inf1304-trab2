@@ -127,7 +127,7 @@ Mensagens enviadas: **Reserva confirmada** (com o horário limite), **Você est�
 
 ### 3.4 Infraestrutura
 
-Toda a infraestrutura está descrita em um template CloudFormation (`infra/template.yaml`) e é criada com um comando (`./deploy.sh`). Todas as Lambdas usam o papel `LabRole`, já existente no Learner Lab (que não permite criar papéis IAM).
+Toda a infraestrutura está descrita em um template CloudFormation (`infra/template.yaml`) e é criada com um comando (`./deploy.sh`). Todas as Lambdas usam o papel `LabRole`, já existente no Learner Lab (que não permite criar papéis IAM). Cada Lambda tem concorrência reservada, para respeitar o limite de 10 Lambdas simultâneas do Learner Lab (seção 9).
 
 ## 4. Concorrência e consistência
 
@@ -314,7 +314,32 @@ Nenhum exemplar foi reservado duas vezes e o estoque disponível nunca ficou neg
 
 Os testes de 18/11, com 20 e 30 pedidos simultâneos, são a causa mais provável da desativação das contas do Learner Lab (seção 9). Por isso o script agora recusa mais de 4 pedidos simultâneos.
 
-## 9. O que funcionou e o que não funcionou
+## 9. Desativação das contas do Learner Lab
+
+**O que aconteceu.** Em 18/11, o sistema foi implantado na conta de um integrante e passou nos testes da seção 8 (ponta a ponta e concorrência com 20 e 30 pedidos). Cerca de 1 hora depois, a conta foi desativada ("AWS account deactivated"), as credenciais foram canceladas e, pouco depois, os recursos foram apagados. A mesma sequência, implantação e testes, desativou também a conta de um segundo integrante.
+
+**Causa mais provável.** O Readme do Learner Lab diz: *"AWS Lambda: A maximum of 10 concurrent running Lambda execution environment instances are permitted"*, e avisa que *"Any attempt to exceed a service limit, may result in immediate deactivation of the AWS account"*. O teste de concorrência disparava 20 e 30 pedidos simultâneos, o que coloca de 20 a 30 instâncias da Lambda `registrar_interesse` rodando ao mesmo tempo, acima de 10. A AWS em si não impede isso (o limite técnico da conta é 400); quem fiscaliza é o monitor do laboratório, que desativa a conta. As duas contas desativadas executaram esse teste.
+
+**Como investigamos.** Numa terceira conta, implantamos o sistema em etapas, da parte menos suspeita para a mais suspeita, e observamos a conta por pelo menos 1 hora depois de cada etapa:
+
+| Etapa (01/12) | O que foi acrescentado | Resultado |
+|---|---|---|
+| 0 | Nada: inventário da conta, só leitura | Conta limpa; limite de 10 encontrado no Readme |
+| 1 | Núcleo pelo CloudFormation: DynamoDB, Lambdas, API Gateway e SNS, sem site e com a varredura desligada | Conta ativa por mais de 2 h |
+| 2 | Varredura de expiração (EventBridge a cada minuto) | Conta ativa; expiração funcionando |
+| 3 | Site público no S3 e teste de ponta a ponta | 16/16 OK; conta ativa |
+| 4 | Teste de concorrência com 4 pedidos simultâneos | 1 reservado, 3 na fila; conta ativa |
+
+Para separar as etapas, o site público e a varredura passaram a ser opcionais no template (parâmetros `CriarSite` e `VarreduraAtiva`, ou variáveis `SITE` e `VARREDURA` do `deploy.sh`). O padrão mantém o comportamento original.
+
+Tudo o que existia nas contas desativadas funcionou na terceira conta, menos a rajada de 20 a 30 pedidos, que não repetimos de propósito. Por isso a consideramos a **causa mais provável**: ela viola a regra do Readme e foi a única coisa que sobrou na eliminação. Não é uma causa comprovada, porque o monitor do laboratório não pode ser consultado. A terceira conta continuou ativa e com o sistema funcionando nos dias seguintes (conferida em 07/12).
+
+**Proteção adotada.** Mudamos o mínimo necessário, sem tocar na lógica das Lambdas:
+
+- **Concorrência reservada** em cada Lambda (`ReservedConcurrentExecutions`): 4 para `registrar_interesse` e 1 para cada uma das outras cinco, somando 9, abaixo do limite de 10. Mesmo com muitos acessos ao mesmo tempo, a conta nunca passa de 9 Lambdas simultâneas: o excesso é recusado (*throttling*) em vez de abrir novas instâncias.
+- **Trava no teste de concorrência:** `scripts/teste_concorrencia.py` recusa mais de 4 pedidos simultâneos antes de enviar qualquer um.
+
+## 10. O que funcionou e o que não funcionou
 
 ### Funcionou
 
@@ -337,7 +362,7 @@ Os testes de 18/11, com 20 e 30 pedidos simultâneos, são a causa mais prováve
 - **Atraso na expiração:** a varredura roda a cada 1 minuto, então uma reserva pode permanecer ativa até cerca de 1 minuto além do prazo (a venda, porém, já é recusada no horário exato).
 - **Inscrição manual:** cada cliente precisa estar inscrito e ter confirmado a inscrição no tópico, com o filtro do próprio e-mail, conforme simplificação permitida pelo enunciado.
 
-## 10. Decisões de projeto
+## 11. Decisões de projeto
 
 | Decisão | Alternativas consideradas | Motivo |
 |---|---|---|
@@ -347,4 +372,5 @@ Os testes de 18/11, com 20 e 30 pedidos simultâneos, são a causa mais prováve
 | **Alocação disparada pelo DynamoDB Stream** | Chamar a alocação dentro de cada Lambda que devolve estoque | Desacopla chegada/expiração do envio de e-mails e centraliza a regra de quem recebe o exemplar |
 | **Varredura agendada a cada minuto** | TTL do DynamoDB | O TTL pode atrasar até 48 h para apagar um item, inaceitável para um prazo de minutos |
 | **SNS com filter policy** | SES | O SES costuma ser bloqueado no Learner Lab; o enunciado já pressupõe inscrição em tópico |
+| **Concorrência reservada nas Lambdas** | Sem limite (padrão da AWS) | O Learner Lab permite no máximo 10 Lambdas simultâneas e pode desativar a conta (seção 9); com o limite, um pico de acessos é recusado em vez de derrubar a conta |
 | **Página web estática no S3** | CLI local | Interface acessível de qualquer navegador e totalmente hospedada na AWS |
